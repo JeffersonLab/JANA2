@@ -6,10 +6,13 @@
 #include <JANA/JEventUnfolder.h>
 #include <JANA/Components/JLightweightOutput.h>
 #include <CalorimeterHit.h>
+#include <EventBoundary.h>
 #include <EventHeader.h>
 
 
 struct TimeframeSplitter : public JEventUnfolder {
+
+    Input<EventBoundary> m_boundaries_in {this};
 
     VariadicInput<CalorimeterHit> m_hits_in {this};
 
@@ -21,23 +24,32 @@ struct TimeframeSplitter : public JEventUnfolder {
         SetParentLevel(JEventLevel::Timeframe);
         SetChildLevel(JEventLevel::PhysicsEvent);
 
+        m_boundaries_in.SetLevel(JEventLevel::Timeframe);
         m_hits_in.SetRequestedDatabundleNames({"detA", "detB"});
         m_hits_in.SetLevel(JEventLevel::Timeframe);
         m_hits_out.SetShortNames({"detA", "detB"});
+        m_hits_out.SetNotOwnerFlag(true);
         m_header_out.SetShortName("header");
     }
 
     Result Unfold(const JEvent& parent, JEvent& child, int child_idx) override {
 
-        // TODO: Implement timeframe splitting logic
-        //
-        // m_hits_in() gives a vector<vector<const CalorimeterHit*>>, one inner
-        // vector per detector (in the same order as the configured collection names).
-        // m_hits_out() gives a vector<vector<CalorimeterHit*>> to populate for
-        // the child physics event, again one inner vector per detector.
-        // Return Result::NextChildKeepParent to emit another child from the same
-        // parent, or Result::NextChildNextParent when the parent is exhausted.
+        const auto& boundaries = m_boundaries_in();
+        const EventBoundary* boundary = boundaries[child_idx];
+        const auto& det_names = m_hits_in.GetRealizedDatabundleNames();
 
+        for (size_t i = 0; i < det_names.size(); ++i) {
+            const auto& [begin_ns, end_ns] = boundary->intervals.at(det_names[i]);
+            for (const CalorimeterHit* hit : m_hits_in()[i]) {
+                if (hit->time >= begin_ns && hit->time < end_ns) {
+                    m_hits_out()[i].push_back(const_cast<CalorimeterHit*>(hit));
+                }
+            }
+        }
+
+        if (child_idx + 1 < (int) boundaries.size()) {
+            return Result::NextChildKeepParent;
+        }
         return Result::NextChildNextParent;
     }
 };
