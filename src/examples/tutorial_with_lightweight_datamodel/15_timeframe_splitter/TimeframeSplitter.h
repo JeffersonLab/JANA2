@@ -10,6 +10,11 @@
 #include <EventHeader.h>
 
 
+// Physics events are numbered as: timeframe_number * MAX + child_idx.
+// Tests use this constant to predict event numbers without coupling to internals.
+static constexpr uint64_t JANA2_TUTORIAL_MAX_EVENTS_PER_TIMEFRAME = 10000;
+
+
 struct TimeframeSplitter : public JEventUnfolder {
 
     Input<EventBoundary> m_boundaries_in {this};

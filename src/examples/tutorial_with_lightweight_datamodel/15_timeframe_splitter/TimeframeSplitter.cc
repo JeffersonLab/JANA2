@@ -17,7 +17,18 @@ TimeframeSplitter::TimeframeSplitter() {
     m_header_out.SetShortName("header");
 }
 
-TimeframeSplitter::Result TimeframeSplitter::Unfold(const JEvent&, JEvent&, int child_idx) {
+TimeframeSplitter::Result TimeframeSplitter::Unfold(const JEvent& parent, JEvent& child, int child_idx) {
+
+    // Assign a deterministic event number so processors and tests can key off it.
+    child.SetEventNumber(parent.GetEventNumber() * JANA2_TUTORIAL_MAX_EVENTS_PER_TIMEFRAME + child_idx);
+
+    // Record provenance so downstream components know which timeframe and
+    // bunch-crossing index produced this physics event.
+    auto* header = new EventHeader;
+    header->run_number       = parent.GetRunNumber();
+    header->timeframe_number = parent.GetEventNumber();
+    header->event_number     = child_idx;
+    m_header_out().push_back(header);
 
     const auto& boundaries = m_boundaries_in();
     const EventBoundary* boundary = boundaries[child_idx];
