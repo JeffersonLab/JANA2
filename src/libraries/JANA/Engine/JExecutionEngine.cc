@@ -309,7 +309,18 @@ void JExecutionEngine::RunSupervisor() {
                 << JTypeInfo::to_string_with_si_prefix(perf.throughputs_hz[perf.event_level]) << "Hz avg)" << LOG_END;
         }
 
-        std::this_thread::sleep_for(std::chrono::milliseconds(m_ticker_ms));
+        // Sleep for the ticker interval, but wake up every 100 ms to see whether processing ended or an interrupt or
+        // report came in, so that a long ticker interval (set to quiet the status line) does not hold the program for up
+        // to one interval after the last event
+        auto sleep_until = clock_t::now() + std::chrono::milliseconds(m_ticker_ms);
+        while (clock_t::now() < sleep_until) {
+            auto remaining_ms = std::chrono::duration_cast<std::chrono::milliseconds>(sleep_until - clock_t::now()).count();
+            std::this_thread::sleep_for(std::chrono::milliseconds(std::min<long long>(100, std::max<long long>(remaining_ms, 1))));
+            auto status = GetPerf().runstatus;
+            if (status == RunStatus::Finished || status == RunStatus::Failed || status == RunStatus::Paused ||
+                m_interrupt_status != InterruptStatus::NoInterruptsSupervised ||
+                m_send_worker_report_requested || m_print_worker_report_requested) break;
+        }
     }
     LOG_INFO(GetLogger()) << "Processing paused." << LOG_END;
 
