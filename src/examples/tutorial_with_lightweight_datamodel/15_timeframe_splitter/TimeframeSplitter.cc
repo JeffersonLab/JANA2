@@ -19,6 +19,16 @@ TimeframeSplitter::TimeframeSplitter() {
 
 TimeframeSplitter::Result TimeframeSplitter::Unfold(const JEvent& parent, JEvent& child, int child_idx) {
 
+    const auto& boundaries = m_boundaries_in();
+
+    // A timeframe may contain no coincident bunch-crossings at all.
+    // KeepChildNextParent releases the parent without emitting a child event,
+    // and DoUnfold resets m_child_number to 0 for this result, so the
+    // unfolder is in a valid state for the next timeframe.
+    if (boundaries.empty()) {
+        return Result::KeepChildNextParent;
+    }
+
     // Assign a deterministic event number so processors and tests can key off it.
     child.SetEventNumber(parent.GetEventNumber() * JANA2_TUTORIAL_MAX_EVENTS_PER_TIMEFRAME + child_idx);
 
@@ -30,7 +40,6 @@ TimeframeSplitter::Result TimeframeSplitter::Unfold(const JEvent& parent, JEvent
     header->event_number     = child_idx;
     m_header_out().push_back(header);
 
-    const auto& boundaries = m_boundaries_in();
     const EventBoundary* boundary = boundaries[child_idx];
     const auto& det_names = m_hits_in.GetRealizedDatabundleNames();
 

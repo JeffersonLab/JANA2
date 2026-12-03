@@ -94,6 +94,32 @@ TEST_CASE("Integration: hits outside the passing window are excluded") {
 }
 
 
+TEST_CASE("Integration: empty timeframe produces no physics events and does not hang") {
+    // Timeframe 0: no hits → no boundaries → no physics events.
+    // Timeframe 1: one coincident BC → one physics event.
+    //
+    // The splitter must return KeepChildNextParent for timeframe 0 so that:
+    //   - no spurious child event is emitted (PhysicsEventTestProcessor would
+    //     report an unexpected event number if one were)
+    //   - the parent event is released back to the pool (otherwise the
+    //     timeframe pool depletes and the pipeline hangs before timeframe 1
+    //     is ever processed)
+    //   - m_child_number is reset to 0 so timeframe 1 starts at child_idx 0
+    TimeframeTestFixture fixture;
+
+    fixture.inputs[0] = {};  // empty — no detA or detB hits
+    fixture.inputs[1] = {
+        .detA_hits = {make_hit(0, 0.5, 100)},
+        .detB_hits = {make_hit(0, 0.5, 100)},
+    };
+
+    constexpr uint64_t M = JANA2_TUTORIAL_MAX_EVENTS_PER_TIMEFRAME;
+    fixture.expected[1*M + 0] = {.detA_hit_count = 1, .detB_hit_count = 1};
+
+    REQUIRE(run_pipeline(fixture));
+}
+
+
 TEST_CASE("Integration: multiple timeframes are split independently") {
     // Timeframe 0: 1 coincident BC → physics event 0
     // Timeframe 1: 2 coincident BCs → physics events 10000 and 10001
