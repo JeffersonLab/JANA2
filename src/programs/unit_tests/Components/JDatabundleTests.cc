@@ -5,12 +5,12 @@
 #include <JANA/JFactoryT.h>
 #include <JANA/JFactoryGenerator.h>
 #include <JANA/JEvent.h>
+#include <JANA/JEventSource.h>
+#include <typeindex>
 
 #if JANA2_HAVE_PODIO
 #include <PodioDatamodel/ExampleHitCollection.h>
 #include <JANA/Components/JPodioOutput.h>
-#include <JANA/JEventSource.h>
-#include <typeindex>
 #endif
 
 namespace jana::databundletests::jfactoryt {
@@ -144,6 +144,7 @@ TEST_CASE("JDatabundle_InsertCollection") {
 } // namespace jana::databundletests::jfactoryt
 
 struct InterestingHit {};
+struct SimpleHit {};
 
 TEST_CASE("JDatabundle_SetUniqueName"){
 
@@ -179,6 +180,227 @@ TEST_CASE("JDatabundle_SetUniqueName"){
     REQUIRE(sut.HasShortName() == true);
     REQUIRE(sut.GetShortName() == "");
 }
+
+
+// =============================================================================
+// Short-name registration invariants for lightweight (non-PODIO) databundles
+//
+// Same three naming cases as the PODIO suite, exercised over three paths:
+//   JEvent::Insert(), EulerianStore (JEventSource Output<T>),
+//   and LagrangianStore (JFactory Output<T>).
+// =============================================================================
+
+namespace jana::databundletests::shortname_registration_lightweight {
+
+static JDatabundle* lookup_databundle(JEvent& event, const std::string& name) {
+    return event.GetFactorySet()->GetDatabundle(std::type_index(typeid(SimpleHit)), name);
+}
+
+// ── JEvent::Insert ────────────────────────────────────────────────────────────
+//
+// Insert uses SetTag internally, which always calls SetShortName and therefore
+// always produces HasShortName=true.  The three scenarios are:
+//   tag="detA"   → unique_name="SimpleHit:detA", short_name="detA"
+//   tag=""       → unique_name="SimpleHit",       short_name=""
+//   tag="myhits" → unique_name="SimpleHit:myhits",short_name="myhits"
+// In all cases the "" key must not be polluted unless the tag is empty.
+
+TEST_CASE("JDatabundle_ShortNameRegistration_LightweightInsert") {
+
+    SECTION("TypeName:shortname => reachable by short name, does not pollute empty key") {
+        JApplication app;
+        auto event = std::make_shared<JEvent>(&app);
+        event->Insert(new SimpleHit{}, "detA");
+        REQUIRE(lookup_databundle(*event, "detA")           != nullptr);
+        REQUIRE(lookup_databundle(*event, "SimpleHit:detA") != nullptr);
+        REQUIRE(lookup_databundle(*event, "detA") == lookup_databundle(*event, "SimpleHit:detA"));
+        REQUIRE(lookup_databundle(*event, "") == nullptr);
+    }
+
+    SECTION("TypeName only => reachable by empty short-name key") {
+        JApplication app;
+        auto event = std::make_shared<JEvent>(&app);
+        event->Insert(new SimpleHit{}, "");
+        REQUIRE(lookup_databundle(*event, "SimpleHit") != nullptr);
+        REQUIRE(lookup_databundle(*event, "")           != nullptr);
+        REQUIRE(lookup_databundle(*event, "SimpleHit") == lookup_databundle(*event, ""));
+    }
+
+    SECTION("Non-TypeName tag => reachable by tag, does not pollute empty key") {
+        JApplication app;
+        auto event = std::make_shared<JEvent>(&app);
+        event->Insert(new SimpleHit{}, "myhits");
+        REQUIRE(lookup_databundle(*event, "myhits")           != nullptr);
+        REQUIRE(lookup_databundle(*event, "SimpleHit:myhits") != nullptr);
+        REQUIRE(lookup_databundle(*event, "myhits") == lookup_databundle(*event, "SimpleHit:myhits"));
+        REQUIRE(lookup_databundle(*event, "") == nullptr);
+    }
+}
+
+// ── EulerianStore (JEventSource Output<T>) ───────────────────────────────────
+
+struct TaggedSimpleHitSource : public JEventSource {
+    Output<SimpleHit> m_hits_out {this};
+    TaggedSimpleHitSource() {
+        SetTypeName("TaggedSimpleHitSource");
+        SetCallbackStyle(CallbackStyle::ExpertMode);
+        m_hits_out.GetDatabundle().SetShortName("detA");
+    }
+    Result Emit(JEvent&) override { return Result::FailureFinished; }
+};
+
+struct UntaggedSimpleHitSource : public JEventSource {
+    Output<SimpleHit> m_hits_out {this};
+    UntaggedSimpleHitSource() {
+        SetTypeName("UntaggedSimpleHitSource");
+        SetCallbackStyle(CallbackStyle::ExpertMode);
+        // default: unique_name == type_name == "SimpleHit", short_name == ""
+    }
+    Result Emit(JEvent&) override { return Result::FailureFinished; }
+};
+
+struct ArbitraryNameSimpleHitSource : public JEventSource {
+    Output<SimpleHit> m_hits_out {this};
+    ArbitraryNameSimpleHitSource() {
+        SetTypeName("ArbitraryNameSimpleHitSource");
+        SetCallbackStyle(CallbackStyle::ExpertMode);
+        m_hits_out.GetDatabundle().SetUniqueName("myhits");
+    }
+    Result Emit(JEvent&) override { return Result::FailureFinished; }
+};
+
+TEST_CASE("JDatabundle_ShortNameRegistration_LightweightEulerianStore") {
+
+    SECTION("TypeName:shortname => reachable by short name, does not pollute empty key") {
+        TaggedSimpleHitSource source;
+        source.m_hits_out().push_back(new SimpleHit{});
+        auto event = std::make_shared<JEvent>();
+        source.GetOutputs()[0]->EulerianStore(*event->GetFactorySet());
+        REQUIRE(lookup_databundle(*event, "detA")           != nullptr);
+        REQUIRE(lookup_databundle(*event, "SimpleHit:detA") != nullptr);
+        REQUIRE(lookup_databundle(*event, "detA") == lookup_databundle(*event, "SimpleHit:detA"));
+        REQUIRE(lookup_databundle(*event, "") == nullptr);
+    }
+
+    SECTION("TypeName only => reachable by empty short-name key") {
+        UntaggedSimpleHitSource source;
+        source.m_hits_out().push_back(new SimpleHit{});
+        auto event = std::make_shared<JEvent>();
+        source.GetOutputs()[0]->EulerianStore(*event->GetFactorySet());
+        REQUIRE(lookup_databundle(*event, "SimpleHit") != nullptr);
+        REQUIRE(lookup_databundle(*event, "")           != nullptr);
+        REQUIRE(lookup_databundle(*event, "SimpleHit") == lookup_databundle(*event, ""));
+    }
+
+    SECTION("Arbitrary name => reachable by unique name only, does not pollute empty key") {
+        ArbitraryNameSimpleHitSource source;
+        source.m_hits_out().push_back(new SimpleHit{});
+        auto event = std::make_shared<JEvent>();
+        source.GetOutputs()[0]->EulerianStore(*event->GetFactorySet());
+        REQUIRE(lookup_databundle(*event, "myhits") != nullptr);
+        REQUIRE(lookup_databundle(*event, "")       == nullptr);
+    }
+}
+
+// ── LagrangianStore (JFactory Output<T>) ─────────────────────────────────────
+
+class TaggedSimpleHitFactory : public JFactory {
+    Output<SimpleHit> m_hits_out {this};
+public:
+    TaggedSimpleHitFactory() {
+        SetTypeName(NAME_OF_THIS);
+        m_hits_out.GetDatabundle().SetShortName("detA");
+    }
+    void Process(const JEvent&) override { m_hits_out().push_back(new SimpleHit{}); }
+};
+
+class UntaggedSimpleHitFactory : public JFactory {
+    Output<SimpleHit> m_hits_out {this};
+public:
+    UntaggedSimpleHitFactory() {
+        SetTypeName(NAME_OF_THIS);
+        // default: unique_name == type_name == "SimpleHit", short_name == ""
+    }
+    void Process(const JEvent&) override { m_hits_out().push_back(new SimpleHit{}); }
+};
+
+class ArbitraryNameSimpleHitFactory : public JFactory {
+    Output<SimpleHit> m_hits_out {this};
+public:
+    ArbitraryNameSimpleHitFactory() {
+        SetTypeName(NAME_OF_THIS);
+        m_hits_out.GetDatabundle().SetUniqueName("myhits");
+    }
+    void Process(const JEvent&) override { m_hits_out().push_back(new SimpleHit{}); }
+};
+
+TEST_CASE("JDatabundle_ShortNameRegistration_LightweightLagrangianStore") {
+
+    SECTION("TypeName:shortname => reachable by short name, does not pollute empty key") {
+        JApplication app;
+        app.Add(new JFactoryGeneratorT<TaggedSimpleHitFactory>);
+        auto event = std::make_shared<JEvent>(&app);
+
+        // Databundle is pre-registered as Empty before Process() runs
+        REQUIRE(lookup_databundle(*event, "detA")           != nullptr);
+        REQUIRE(lookup_databundle(*event, "SimpleHit:detA") != nullptr);
+        REQUIRE(lookup_databundle(*event, "detA") == lookup_databundle(*event, "SimpleHit:detA"));
+        REQUIRE(lookup_databundle(*event, "detA")->GetStatus() == JDatabundle::Status::Empty);
+        REQUIRE(lookup_databundle(*event, "") == nullptr);
+
+        // Trigger the factory via short name → LagrangianStore runs after Process()
+        event->Get<SimpleHit>("detA");
+
+        // Same databundle, now Created
+        REQUIRE(lookup_databundle(*event, "detA")           != nullptr);
+        REQUIRE(lookup_databundle(*event, "SimpleHit:detA") != nullptr);
+        REQUIRE(lookup_databundle(*event, "detA") == lookup_databundle(*event, "SimpleHit:detA"));
+        REQUIRE(lookup_databundle(*event, "detA")->GetStatus() == JDatabundle::Status::Created);
+        REQUIRE(lookup_databundle(*event, "") == nullptr);
+    }
+
+    SECTION("TypeName only => reachable by empty short-name key") {
+        JApplication app;
+        app.Add(new JFactoryGeneratorT<UntaggedSimpleHitFactory>);
+        auto event = std::make_shared<JEvent>(&app);
+
+        // Databundle is pre-registered as Empty before Process() runs
+        REQUIRE(lookup_databundle(*event, "SimpleHit") != nullptr);
+        REQUIRE(lookup_databundle(*event, "")           != nullptr);
+        REQUIRE(lookup_databundle(*event, "SimpleHit") == lookup_databundle(*event, ""));
+        REQUIRE(lookup_databundle(*event, "")->GetStatus() == JDatabundle::Status::Empty);
+
+        // Trigger the factory via empty tag → LagrangianStore runs after Process()
+        event->Get<SimpleHit>("");
+
+        // Same databundle, now Created
+        REQUIRE(lookup_databundle(*event, "SimpleHit") != nullptr);
+        REQUIRE(lookup_databundle(*event, "")           != nullptr);
+        REQUIRE(lookup_databundle(*event, "SimpleHit") == lookup_databundle(*event, ""));
+        REQUIRE(lookup_databundle(*event, "")->GetStatus() == JDatabundle::Status::Created);
+    }
+
+    SECTION("Arbitrary name => reachable by unique name only, does not pollute empty key") {
+        JApplication app;
+        app.Add(new JFactoryGeneratorT<ArbitraryNameSimpleHitFactory>);
+        auto event = std::make_shared<JEvent>(&app);
+
+        // Databundle is pre-registered as Empty before Process() runs
+        REQUIRE(lookup_databundle(*event, "myhits") != nullptr);
+        REQUIRE(lookup_databundle(*event, "myhits")->GetStatus() == JDatabundle::Status::Empty);
+        REQUIRE(lookup_databundle(*event, "") == nullptr);
+
+        // Trigger the factory via unique name → LagrangianStore runs after Process()
+        event->Get<SimpleHit>("myhits");
+
+        // Same databundle, now Created
+        REQUIRE(lookup_databundle(*event, "myhits") != nullptr);
+        REQUIRE(lookup_databundle(*event, "myhits")->GetStatus() == JDatabundle::Status::Created);
+        REQUIRE(lookup_databundle(*event, "") == nullptr);
+    }
+}
+
+} // namespace jana::databundletests::shortname_registration_lightweight
 
 
 #if JANA2_HAVE_PODIO
