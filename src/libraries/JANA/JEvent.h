@@ -59,7 +59,7 @@ private:
 
 public:
     JEvent();
-    explicit JEvent(JApplication* app);
+    explicit JEvent(JApplication* app, JEventLevel level = JEventLevel::PhysicsEvent);
     virtual ~JEvent();
 
     void SetRunNumber(int32_t aRunNumber){mRunNumber = aRunNumber; MakeEventStamp(); }

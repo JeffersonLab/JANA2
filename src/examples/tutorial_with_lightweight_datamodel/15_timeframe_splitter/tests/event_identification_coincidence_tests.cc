@@ -26,10 +26,10 @@ static CalorimeterHit* make_hit_ptr(uint32_t cell_id, double energy, uint64_t ti
 
 TEST_CASE("EventID factory: single coincident bunch crossing produces one boundary") {
     JApplication app;
+    app.SetParameterValue("jana:loglevel", "trace");
     app.Add(new JFactoryGeneratorT<EventIdentification_Coincidence_factory>());
 
-    auto event = std::make_shared<JEvent>(&app);
-    event->SetLevel(JEventLevel::Timeframe);
+    auto event = std::make_shared<JEvent>(&app, JEventLevel::Timeframe);
 
     // Both detectors have a hit in BC 0  ([0, 1000) ns with default window=1000).
     // Both energies exceed the default threshold of 0.1 GeV.
@@ -52,8 +52,7 @@ TEST_CASE("EventID factory: only the coincident bunch crossing survives") {
     JApplication app;
     app.Add(new JFactoryGeneratorT<EventIdentification_Coincidence_factory>());
 
-    auto event = std::make_shared<JEvent>(&app);
-    event->SetLevel(JEventLevel::Timeframe);
+    auto event = std::make_shared<JEvent>(&app, JEventLevel::Timeframe);
 
     event->Insert<CalorimeterHit>(
         {make_hit_ptr(0, 0.5, 100),   // BC 0
@@ -74,8 +73,7 @@ TEST_CASE("EventID factory: hits below threshold do not create a boundary") {
     JApplication app;
     app.Add(new JFactoryGeneratorT<EventIdentification_Coincidence_factory>());
 
-    auto event = std::make_shared<JEvent>(&app);
-    event->SetLevel(JEventLevel::Timeframe);
+    auto event = std::make_shared<JEvent>(&app, JEventLevel::Timeframe);
 
     // 0.05 GeV < default threshold of 0.1 GeV.
     event->Insert(make_hit_ptr(0, 0.05, 100), "detA");
