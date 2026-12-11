@@ -432,6 +432,9 @@ void JTopologyBuilder::Init() {
     m_max_inflight_events[JEventLevel::Subrun] = m_params->RegisterParameter("jana:max_inflight_subruns", nthreads,
                                 "The number of subruns which may be in-flight at once.");
 
+    m_max_inflight_events[JEventLevel::Timeframe] = m_params->RegisterParameter("jana:max_inflight_timeframes", nthreads,
+                                "The number of timeframes which may be in-flight at once.");
+
     m_max_inflight_events[JEventLevel::Timeslice] = m_params->RegisterParameter("jana:max_inflight_timeslices", nthreads,
                                 "The number of timeslices which may be in-flight at once.");
 

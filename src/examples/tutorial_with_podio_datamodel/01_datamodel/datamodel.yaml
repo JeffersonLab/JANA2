@@ -7,6 +7,14 @@ options:
   exposePODMembers: True
   includeSubfolder: True
 
+components:
+  DetectorWindow:
+    Description: "Per-detector time window [begin_ns, end_ns) assigned to one physics event"
+    Author: "N. Brei"
+    Members:
+      - uint64_t begin_ns  // start of the window [ns] (inclusive)
+      - uint64_t end_ns    // end of the window [ns] (exclusive)
+
 datatypes :
   EventHeader:
     Description : "Persistent IDs for each entry/frame/JEvent"
@@ -52,6 +60,12 @@ datatypes :
       - double momentum_phi     // Momentum in the phi direction
       - double energy           // Total energy
       - uint32_t pdg            // PDG particle id
+
+  EventBoundary:
+    Description: "Per-detector time windows that together define one physics event within a timeframe"
+    Author: "N. Brei"
+    VectorMembers:
+      - DetectorWindow windows  // per-detector windows, indexed to match VariadicInput order
 
   ADCHit:
     Description: "The raw hit read off the DAQ, or produced by digitization"
