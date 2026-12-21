@@ -59,7 +59,7 @@ private:
 
 public:
     JEvent();
-    explicit JEvent(JApplication* app);
+    explicit JEvent(JApplication* app, JEventLevel level = JEventLevel::PhysicsEvent);
     virtual ~JEvent();
 
     void SetRunNumber(int32_t aRunNumber){mRunNumber = aRunNumber; MakeEventStamp(); }
@@ -598,9 +598,12 @@ void JEvent::InsertCollectionAlreadyInFrame(const podio::CollectionBase* collect
 
     if (bundle == nullptr) {
         typed_bundle = new JPodioDatabundle();
-        typed_bundle->SetUniqueName(unique_name);
-        typed_bundle->SetTypeIndex(std::type_index(typeid(T)));
+        // SetTypeName must precede SetUniqueName: SetUniqueName extracts the
+        // short name by comparing the leading segment against m_type_name, so
+        // the type name must already be set when SetUniqueName runs.
         typed_bundle->SetTypeName(JTypeInfo::demangle<T>());
+        typed_bundle->SetTypeIndex(std::type_index(typeid(T)));
+        typed_bundle->SetUniqueName(unique_name);
         mFactorySet.Add(typed_bundle); 
         // Note that this transfers ownership to the JFactorySet because there's no corresponding JFactory
     }

@@ -46,6 +46,7 @@ public:
         m_status = other.m_status;
         m_unique_name = other.m_unique_name;
         m_short_name = other.m_short_name;
+        m_has_short_name = other.m_has_short_name;
         m_type_name = other.m_type_name;
         m_factory = nullptr;
         // We do NOT propagate m_factory because JFactorySet assumes that

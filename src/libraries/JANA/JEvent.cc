@@ -9,8 +9,9 @@
 JEvent::JEvent() : mInspector(this){
 }
 
-JEvent::JEvent(JApplication* app) : mInspector(this) {
-    // Furnish the JEvent with the parameter values and factory generators provided to the JApplication
+JEvent::JEvent(JApplication* app, JEventLevel level) : mInspector(this) {
+    // Set level before ConfigureEvent so that JFactorySet::Add() filters factories by the correct level
+    mFactorySet.SetLevel(level);
     app->Initialize();
     app->GetService<JComponentManager>()->ConfigureEvent(*this);
 }

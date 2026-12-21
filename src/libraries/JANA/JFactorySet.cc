@@ -64,9 +64,13 @@ void JFactorySet::Add(JDatabundle* databundle) {
     mDatabundles.push_back(databundle);
     mDatabundleFromUniqueName[databundle->GetUniqueName()] = databundle;
     mDatabundleFromTypeIndexAndEitherName[{databundle->GetTypeIndex(), databundle->GetUniqueName()}] = databundle;
-    mDatabundleFromTypeIndexAndEitherName[{databundle->GetTypeIndex(), databundle->GetShortName()}] = databundle;
+    if (databundle->HasShortName()) {
+        mDatabundleFromTypeIndexAndEitherName[{databundle->GetTypeIndex(), databundle->GetShortName()}] = databundle;
+    }
     mDatabundleFromTypeNameAndEitherName[{databundle->GetTypeName(), databundle->GetUniqueName()}] = databundle;
-    mDatabundleFromTypeNameAndEitherName[{databundle->GetTypeName(), databundle->GetShortName()}] = databundle;
+    if (databundle->HasShortName()) {
+        mDatabundleFromTypeNameAndEitherName[{databundle->GetTypeName(), databundle->GetShortName()}] = databundle;
+    }
     mDatabundlesFromTypeIndex[databundle->GetTypeIndex()].push_back(databundle);
     mDatabundlesFromTypeName[databundle->GetTypeName()].push_back(databundle);
 }
