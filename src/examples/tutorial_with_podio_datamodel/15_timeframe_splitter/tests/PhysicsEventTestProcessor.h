@@ -52,5 +52,26 @@ struct PhysicsEventTestProcessor : public JEventProcessor {
                 + ": detB expected " + std::to_string(exp.detB_hit_count)
                 + " hits, got "      + std::to_string(detB->size()));
         }
+
+        auto check_times = [&](const auto* hits, const std::vector<uint64_t>& expected_times,
+                               const std::string& detector) {
+            if (expected_times.empty()) return;
+            if (hits->size() != expected_times.size()) {
+                fixture->fail("Event #" + std::to_string(event_nr)
+                    + ": " + detector + " expected " + std::to_string(expected_times.size())
+                    + " hit timestamps, got " + std::to_string(hits->size()));
+                return;
+            }
+            for (size_t i = 0; i < expected_times.size(); ++i) {
+                if (hits->at(i).getTime() != expected_times[i]) {
+                    fixture->fail("Event #" + std::to_string(event_nr)
+                        + ": " + detector + " hit " + std::to_string(i)
+                        + " expected timestamp " + std::to_string(expected_times[i])
+                        + ", got " + std::to_string(hits->at(i).getTime()));
+                }
+            }
+        };
+        check_times(detA, exp.detA_hit_times_ns, "detA");
+        check_times(detB, exp.detB_hit_times_ns, "detB");
     }
 };

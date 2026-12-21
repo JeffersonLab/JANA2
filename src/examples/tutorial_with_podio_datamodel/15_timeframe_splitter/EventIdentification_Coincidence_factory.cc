@@ -63,8 +63,11 @@ void EventIdentification_Coincidence_factory::Process(const JEvent& /*event*/) {
         // Windows are added in coinc_dets order, which matches the VariadicInput
         // detector sequence so splitters can use direct index access.
         auto boundary = m_boundaries_out()->create();
+        const uint64_t begin_ns = bc * window;
+        const uint64_t end_ns   = (bc + 1) * window;
         for (size_t ci = 0; ci < coinc_dets.size(); ++ci) {
-            boundary.addToWindows({bc * window, (bc + 1) * window});
+            // Express each cloned hit's timestamp relative to this BC's start.
+            boundary.addToWindows({begin_ns, end_ns, begin_ns});
         }
     }
 }

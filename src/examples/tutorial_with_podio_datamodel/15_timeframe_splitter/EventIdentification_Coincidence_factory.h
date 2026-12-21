@@ -19,9 +19,9 @@
 // energy threshold simultaneously.
 //
 // Each passing EventBoundary holds one DetectorWindow VectorMember per
-// coincidence detector.  All windows cover the same bunch-crossing window
-// (coincidence logic), but the per-detector structure lets future
-// time-alignment code shift individual windows without changing the splitter.
+// coincidence detector. All windows cover the same bunch-crossing window
+// (coincidence logic), and each detector window carries the timestamp offset
+// used to align its hits.
 // Windows are ordered to match the VariadicPodioInput detector sequence so
 // the splitter can use direct index access instead of name lookups.
 

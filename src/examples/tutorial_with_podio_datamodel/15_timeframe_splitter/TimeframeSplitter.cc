@@ -60,7 +60,9 @@ TimeframeSplitter::Result TimeframeSplitter::Unfold(const JEvent& parent, JEvent
         const uint64_t end_ns   = windows[i].end_ns;
         for (const CalorimeterHit hit : *hits_per_det[i]) {
             if (hit.getTime() >= begin_ns && hit.getTime() < end_ns) {
-                m_hits_out()[i]->push_back(hit.clone());
+                auto cloned_hit = hit.clone();
+                cloned_hit.setTime(hit.getTime() - windows[i].time_offset_ns);
+                m_hits_out()[i]->push_back(cloned_hit);
             }
         }
     }

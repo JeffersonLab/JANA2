@@ -78,7 +78,7 @@ TEST_CASE("Integration: single timeframe produces one physics event") {
 }
 
 
-TEST_CASE("Integration: hits outside the passing window are excluded") {
+TEST_CASE("Integration: hits outside the window are excluded and timestamps are aligned") {
     // BC 0 [0, 1000): detA=0.5 GeV, detB=0.5 GeV → passes.
     // BC 2 [2000, 3000): detA=0.5 GeV, detB=0.5 GeV → passes.
     // BC 1 [1000, 2000): detA only → rejected, no physics event.
@@ -95,8 +95,14 @@ TEST_CASE("Integration: hits outside the passing window are excluded") {
                       make_hit(2, 0.5, 2100)},  // BC 2
     };
 
-    fixture.expected[0] = {.detA_hit_count = 1, .detB_hit_count = 1};  // BC 0
-    fixture.expected[1] = {.detA_hit_count = 1, .detB_hit_count = 1};  // BC 2
+    fixture.expected[0] = {
+        .detA_hit_count = 1, .detB_hit_count = 1,
+        .detA_hit_times_ns = {100}, .detB_hit_times_ns = {100}
+    };  // BC 0: offset is zero
+    fixture.expected[1] = {
+        .detA_hit_count = 1, .detB_hit_count = 1,
+        .detA_hit_times_ns = {100}, .detB_hit_times_ns = {100}
+    };  // BC 2: subtract the 2000 ns window start from each hit
 
     REQUIRE(run_pipeline(fixture));
 }

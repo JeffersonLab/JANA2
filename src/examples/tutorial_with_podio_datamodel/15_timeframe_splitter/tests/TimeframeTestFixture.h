@@ -66,6 +66,8 @@ struct TimeframeTestFixture {
     struct PhysicsEventExpectation {
         size_t detA_hit_count = 0;
         size_t detB_hit_count = 0;
+        std::vector<uint64_t> detA_hit_times_ns;
+        std::vector<uint64_t> detB_hit_times_ns;
     };
     std::map<uint64_t, PhysicsEventExpectation> expected;  // key = physics event number
 

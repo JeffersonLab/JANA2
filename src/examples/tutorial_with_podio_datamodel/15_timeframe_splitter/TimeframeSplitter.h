@@ -20,6 +20,7 @@ static constexpr uint64_t JANA2_TUTORIAL_MAX_EVENTS_PER_TIMEFRAME = 10000;
 // PhysicsEvent JEvents.  For every EventBoundary produced by
 // EventIdentification_Coincidence_factory it emits one child event containing:
 //   - cloned CalorimeterHit collections (detA, detB) filtered to the window
+//     with timestamps shifted by each detector window's time offset
 //   - an EventHeader recording provenance
 //
 // Hits are deep-copied via clone() so the child events are fully independent
